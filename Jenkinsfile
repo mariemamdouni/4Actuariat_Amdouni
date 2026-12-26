@@ -39,9 +39,9 @@ pipeline {
             steps {
                 sh '''
                     kubectl apply -f k8s/
-                    kubectl set image deployment/spring spring=$DOCKER_USER/$IMAGE:$BUILD_NUMBER
-                    kubectl rollout status deployment/spring --timeout=300s
-                    kubectl get pods
+                    kubectl set image deployment/spring spring=$DOCKER_USER/$IMAGE:$BUILD_NUMBER -n devops
+                    kubectl rollout status deployment/spring -n devops --timeout=300s
+                    kubectl get pods -n devops
                 '''
             }
         }
