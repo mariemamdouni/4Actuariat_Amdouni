@@ -1,6 +1,10 @@
 pipeline {
     agent any
     tools { jdk 'JAVA_HOME'; maven 'M2_HOME' }
+    parameters {
+        booleanParam(name: 'RUN_SONAR', defaultValue: true, description: 'Lancer SonarQube et le Quality Gate')
+        booleanParam(name: 'DEPLOY_K8S', defaultValue: false, description: 'Deployer sur Kubernetes (Minikube doit tourner)')
+    }
     environment {
         DOCKER_USER = 'mariemamdouni'
         IMAGE = 'amdounimariem_4actuariat_appgestiondesprojets'
@@ -9,9 +13,15 @@ pipeline {
         stage('GIT') { steps { checkout scm } }
         stage('Build') { steps { dir('backend') { sh 'mvn clean compile' } } }
         stage('Tests') { steps { dir('backend') { sh 'mvn test' } } }
-        stage('SonarQube') { steps { dir('backend') { withSonarQubeEnv('SonarQube') {
-            sh 'mvn org.sonarsource.scanner.maven:sonar-maven-plugin:5.0.0.4389:sonar -Dsonar.projectKey=AppGestionDesProjets' } } } }
-        stage('Quality Gate') { steps { timeout(time: 5, unit: 'MINUTES') { waitForQualityGate abortPipeline: false } } }
+        stage('SonarQube') {
+            when { expression { params.RUN_SONAR } }
+            steps { dir('backend') { withSonarQubeEnv('SonarQube') {
+                sh 'mvn org.sonarsource.scanner.maven:sonar-maven-plugin:5.0.0.4389:sonar -Dsonar.projectKey=AppGestionDesProjets' } } }
+        }
+        stage('Quality Gate') {
+            when { expression { params.RUN_SONAR } }
+            steps { timeout(time: 5, unit: 'MINUTES') { waitForQualityGate abortPipeline: false } }
+        }
         stage('Package') { steps { dir('backend') { sh 'mvn package -DskipTests' } } }
         stage('Docker Build') { steps { dir('backend') {
             sh 'docker build -t $DOCKER_USER/$IMAGE:$BUILD_NUMBER -t $DOCKER_USER/$IMAGE:latest .' } } }
@@ -24,6 +34,17 @@ pipeline {
                     docker logout
                 '''
             } } }
+        stage('Deploy to Kubernetes') {
+            when { expression { params.DEPLOY_K8S } }
+            steps {
+                sh '''
+                    kubectl apply -f k8s/
+                    kubectl set image deployment/spring spring=$DOCKER_USER/$IMAGE:$BUILD_NUMBER
+                    kubectl rollout status deployment/spring --timeout=300s
+                    kubectl get pods
+                '''
+            }
+        }
     }
     post {
         success {
