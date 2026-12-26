@@ -1,0 +1,24 @@
+groups:
+  - name: devops-alerts
+    rules:
+      - alert: VMHighCPU
+        expr: 100 - (avg(rate(node_cpu_seconds_total{mode="idle"}[1m])) * 100) > 80
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CPU de la VM superieur a 80% depuis 2 minutes"
+      - alert: JenkinsNoExecutor
+        expr: jenkins_executor_free_value == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Jenkins n'a plus d'executeur disponible depuis 5 minutes"
+      - alert: SpringHigh5xx
+        expr: sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m])) / sum(rate(http_server_requests_seconds_count[5m])) > 0.05
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Taux d'erreurs HTTP 5xx superieur a 5% sur 5 minutes"
