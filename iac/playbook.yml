@@ -1,0 +1,16 @@
+- name: Configuration du site web avec Ansible
+  hosts: localhost
+  connection: local
+  tasks:
+    - name: Creer la page d accueil
+      copy:
+        dest: /home/vagrant/iac/site/index.html
+        mode: '0644'
+        content: |
+          <h1>Projet DevOps - Mariem Amdouni - 4Actuariat</h1>
+          <p>Infrastructure creee avec Terraform, configuree avec Ansible.</p>
+
+    - name: Verifier que le site repond
+      uri:
+        url: http://localhost:8088
+        status_code: 200
